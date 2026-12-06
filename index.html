@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f0d">
+  <meta name="description" content="Entrenador de conteo Hi-Lo y estrategia basica de blackjack.">
+  <title>Entrenador de Blackjack — Conteo Hi-Lo</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0f0d'/><text x='16' y='23' text-anchor='middle' font-size='20' fill='%23e0c36a'>♠</text></svg>">
+  <style>
+    :root {
+      --fondo: #0b0f0d;
+      --fondo-2: #121815;
+      --panel: #1a2320;
+      --panel-2: #222c28;
+      --linea: rgba(224, 195, 106, 0.16);
+      --linea-fuerte: rgba(224, 195, 106, 0.32);
+      --texto: #ebe6d8;
+      --texto-suave: #a9a392;
+      --texto-debile: #7a7568;
+      --oro: #e0c36a;
+      --oro-2: #f3de9b;
+      --fieltro: #1a3a2a;
+      --fieltro-2: #24523a;
+      --rojo: #e0564c;
+      --verde: #3dba7a;
+      --azul: #6aaddb;
+      --violeta: #c08dd4;
+      --sombra: 0 12px 40px rgba(0, 0, 0, 0.35);
+      --radio: 16px;
+      --sans: "Segoe UI", "Helvetica Neue", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Mono", "Segoe UI Mono", ui-monospace, Menlo, monospace;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--fondo); color: var(--texto); font-family: var(--sans); }
+    body {
+      min-height: 100dvh;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(36, 82, 58, 0.35), transparent 50%),
+        radial-gradient(800px 500px at 100% 0%, rgba(224, 195, 106, 0.08), transparent 40%),
+        var(--fondo);
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    h1, h2, h3 { font-weight: 650; letter-spacing: -0.02em; margin: 0; }
+    p { margin: 0; }
+    .envoltorio { width: min(1120px, 100%); margin: 0 auto; padding: 16px 16px calc(24px + var(--safe-bottom)); }
+    header.app-header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      margin-bottom: 18px;
+    }
+    .marca { display: flex; gap: 12px; align-items: center; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px; flex: none;
+      display: grid; place-items: center; font-size: 22px;
+      background: linear-gradient(160deg, var(--fieltro-2), var(--fieltro));
+      border: 1px solid var(--linea-fuerte); color: var(--oro);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    .marca h1 { font-size: 1.15rem; line-height: 1.2; }
+    .marca p { color: var(--texto-suave); font-size: 0.86rem; margin-top: 2px; }
+    .acciones-header { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn {
+      appearance: none; border: 1px solid var(--linea); background: var(--panel);
+      color: var(--texto); border-radius: 12px; padding: 10px 14px;
+      min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; font-weight: 600; transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .btn:hover { border-color: var(--linea-fuerte); background: var(--panel-2); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-oro { background: linear-gradient(180deg, #f0d78c, #c9a33e); color: #1a1408; border-color: #efd58a; }
+    .btn-oro:hover { background: linear-gradient(180deg, #f7e3a8, #d4ad4a); }
+    .btn-verde { background: #1e5b3a; border-color: #3dba7a66; }
+    .btn-rojo { background: #5a2420; border-color: #e0564c66; }
+    .btn-fantasma { background: transparent; }
+    .btn-grande { min-height: 52px; padding: 12px 16px; font-size: 1rem; flex: 1 1 140px; }
+    .fila-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav.modos {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+      background: var(--fondo-2); border: 1px solid var(--linea); border-radius: 14px;
+      padding: 6px; margin-bottom: 16px; overflow: auto;
+    }
+    nav.modos button {
+      border: 0; background: transparent; color: var(--texto-suave); border-radius: 10px;
+      padding: 10px 8px; min-height: 44px; font-weight: 600; font-size: 0.86rem; white-space: nowrap;
+    }
+    nav.modos button.activo { background: var(--panel); color: var(--oro-2); box-shadow: var(--sombra); }
+    @media (max-width: 720px) {
+      nav.modos { grid-template-columns: repeat(3, 1fr); }
+      .marca h1 { font-size: 1.02rem; }
+    }
+    .panel {
+      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      border: 1px solid var(--linea); border-radius: var(--radio);
+      padding: 16px; box-shadow: var(--sombra);
+    }
+    .panel + .panel, .pila > * + * { margin-top: 14px; }
+    .titulo-seccion { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .titulo-seccion h2 { font-size: 1.05rem; }
+    .subtitulo { color: var(--texto-suave); font-size: 0.9rem; }
+    .rejilla { display: grid; gap: 12px; }
+    .rejilla.dos { grid-template-columns: repeat(2, 1fr); }
+    .rejilla.tres { grid-template-columns: repeat(3, 1fr); }
+    .rejilla.cuatro { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 700px) {
+      .rejilla.dos, .rejilla.tres, .rejilla.cuatro { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 420px) { .rejilla.cuatro { grid-template-columns: 1fr; } }
+    label.campo { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: var(--texto-suave); font-weight: 600; }
+    label.campo input, label.campo select {
+      background: var(--fondo); border: 1px solid var(--linea); border-radius: 10px;
+      padding: 10px 12px; min-height: 44px; font-size: 16px;
+    }
+    label.campo input:focus, label.campo select:focus, .entrada-conteo:focus {
+      outline: 2px solid var(--oro); outline-offset: 1px;
+    }
+    .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.92rem; color: var(--texto); }
+    .check input { width: 18px; height: 18px; accent-color: var(--oro); }
+    input[type="range"] { width: 100%; accent-color: var(--oro); }
+    .leyenda { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.85rem; }
+    .chip { background: var(--fondo-2); border: 1px solid var(--linea); border-radius: 999px; padding: 6px 10px; color: var(--texto-suave); }
+    .chip b { color: var(--oro); font-weight: 700; }
+    .escenario-cartas {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(61, 186, 122, 0.12), transparent 55%),
+        linear-gradient(180deg, #163326, #10241c);
+      border: 1px solid #2d5a40; border-radius: 20px; padding: 18px 14px;
+      min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    }
+    .mano { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; min-height: 96px; }
+    .etiqueta-mano { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: #b9c9be; font-weight: 700; }
+    .carta {
+      width: 72px; height: 100px; border-radius: 10px; position: relative;
+      background: linear-gradient(180deg, #fffef8, #efe8d4);
+      color: #161616; box-shadow: 0 10px 24px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(0,0,0,0.08);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 6px 7px;
+      font-weight: 800; line-height: 1; user-select: none;
+      animation: repartir 0.32s ease;
+    }
+    .carta .rango { font-size: 1.15rem; }
+    .carta .palo { font-size: 1.35rem; text-align: right; }
+    .carta .palo-centro { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.8rem; pointer-events: none; }
+    .carta.roja { color: #c22626; }
+    .carta.negra { color: #171717; }
+    .carta.oculta { background: repeating-linear-gradient(45deg, #1e3a2e 0 8px, #163226 8px 16px); color: var(--oro); }
+    .carta.oculta .rango, .carta.oculta .palo, .carta.oculta .palo-centro { visibility: hidden; }
+    .carta.oculta::after {
+      content: "♠"; position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 1.8rem; color: var(--oro);
+    }
+    .carta.chica { width: 54px; height: 76px; }
+    .carta.chica .rango { font-size: 0.95rem; }
+    .carta.chica .palo, .carta.chica .palo-centro { font-size: 1.1rem; }
+    .carta .badge-hi {
+      position: absolute; right: 5px; top: 5px; font-size: 0.7rem;
+      background: #1a1a1a; color: #fff; border-radius: 99px; padding: 2px 5px; z-index: 1;
+    }
+    @keyframes repartir {
+      from { transform: translateY(-16px) rotate(-4deg); opacity: 0; }
+      to { transform: none; opacity: 1; }
+    }
+    @media (max-width: 420px) { .carta { width: 62px; height: 88px; } }
+    .entrada-conteo {
+      width: 100%; max-width: 220px; text-align: center; font-size: 1.6rem;
+      font-family: var(--mono); background: var(--fondo); border: 1px solid var(--linea);
+      border-radius: 12px; padding: 12px; min-height: 56px;
+    }
+    .resultado { border-radius: 12px; padding: 12px 14px; font-weight: 600; }
+    .resultado.ok { background: rgba(61, 186, 122, 0.16); color: #8ee0b3; border: 1px solid #3dba7a55; }
+    .resultado.mal { background: rgba(224, 86, 76, 0.16); color: #ffb0aa; border: 1px solid #e0564c55; }
+    .resultado.info { background: rgba(106, 173, 219, 0.12); color: #c5e2f6; border: 1px solid #6aaddb44; }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stat { flex: 1 1 120px; background: var(--fondo-2); border: 1px solid var(--linea); border-radius: 12px; padding: 10px 12px; }
+    .stat .k { font-size: 0.75rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat .v { font-size: 1.25rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .progreso { height: 8px; background: #0a120e; border-radius: 99px; overflow: hidden; border: 1px solid var(--linea); }
+    .progreso > span { display: block; height: 100%; background: linear-gradient(90deg, var(--fieltro-2), var(--oro)); width: 0; transition: width 0.2s; }
+    .tabla-wrap { overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; border: 1px solid var(--linea); }
+    table.estrategia { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 0.78rem; text-align: center; }
+    table.estrategia th, table.estrategia td { padding: 6px 4px; border: 1px solid #2a3330; }
+    table.estrategia th { background: #101714; color: var(--oro); position: sticky; top: 0; }
+    table.estrategia td.fila { text-align: left; padding-left: 8px; font-weight: 700; background: #101714; white-space: nowrap; }
+    .a-P { background: #1b3a55; color: #cde8ff; }
+    .a-S { background: #3d3420; color: #f3de9b; }
+    .a-D, .a-Ds { background: #163d2a; color: #9be7bf; }
+    .a-Y { background: #3a2450; color: #e8c8f5; }
+    .a-R { background: #4a1f1c; color: #ffc4bf; }
+    .modal-fondo {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.62); display: none;
+      align-items: flex-end; justify-content: center; padding: 16px; z-index: 40;
+    }
+    .modal-fondo.abierto { display: flex; }
+    .modal {
+      width: min(720px, 100%); max-height: min(92dvh, 900px); overflow: auto;
+      background: var(--panel); border: 1px solid var(--linea-fuerte); border-radius: 18px;
+      padding: 18px; box-shadow: var(--sombra);
+    }
+    @media (min-width: 700px) { .modal-fondo { align-items: center; } }
+    .como h3 { margin: 18px 0 8px; font-size: 1rem; color: var(--oro-2); }
+    .como p, .como li { color: var(--texto-suave); line-height: 1.55; font-size: 0.95rem; }
+    .como ul { margin: 0; padding-left: 1.15rem; display: grid; gap: 6px; }
+    footer.app-footer { margin-top: 28px; text-align: center; color: var(--texto-debile); font-size: 0.8rem; }
+    .acciones-fijas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .seguro-box { background: #2a2214; border: 1px solid var(--linea-fuerte); border-radius: 12px; padding: 12px; width: 100%; }
+    .pista { background: rgba(192, 141, 212, 0.1); border: 1px solid #c08dd444; color: #e8c8f5; border-radius: 12px; padding: 10px 12px; font-size: 0.9rem; }
+    .apuesta-sug { font-size: 0.95rem; color: var(--texto-suave); }
+    .apuesta-sug b { color: var(--oro); }
+    .oculta { display: none !important; }
+    .resaltado { outline: 2px solid var(--oro); outline-offset: 2px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="envoltorio">
+    <header class="app-header">
+      <div class="marca">
+        <div class="logo" aria-hidden="true">♠</div>
+        <div>
+          <h1>Entrenador de Blackjack</h1>
+          <p>Conteo Hi-Lo y estrategia básica</p>
+        </div>
+      </div>
+      <div class="acciones-header">
+        <button class="btn" type="button" id="btnReglas">Reglas</button>
+        <button class="btn btn-fantasma" type="button" id="btnResetStats" title="Borrar estadísticas guardadas">Reset stats</button>
+      </div>
+    </header>
+
+    <nav class="modos" aria-label="Modos de práctica">
+      <button type="button" data-modo="conteo" class="activo">Conteo rápido</button>
+      <button type="button" data-modo="estrategia">Estrategia básica</button>
+      <button type="button" data-modo="mesa">Mesa completa</button>
+      <button type="button" data-modo="como">Cómo funciona</button>
+      <button type="button" data-modo="stats">Estadísticas</button>
+    </nav>
+
+    <main>
+      <section id="vista-conteo" class="pila"></section>
+      <section id="vista-estrategia" class="pila oculta"></section>
+      <section id="vista-mesa" class="pila oculta"></section>
+      <section id="vista-como" class="pila oculta"></section>
+      <section id="vista-stats" class="pila oculta"></section>
+    </main>
+
+    <footer class="app-footer">Agente Diario</footer>
+  </div>
+
+  <div class="modal-fondo" id="modalReglas" role="dialog" aria-modal="true" aria-labelledby="tituloReglas">
+    <div class="modal">
+      <div class="titulo-seccion">
+        <h2 id="tituloReglas">Reglas de la mesa</h2>
+        <button class="btn" type="button" id="cerrarReglas">Cerrar</button>
+      </div>
+      <p class="subtitulo" style="margin-bottom:14px">Por defecto: 8 mazos, el crupier se planta en 17 blando (S17), se puede doblar después de dividir, y el corte viene más o menos a la mitad del zapato.</p>
+      <div class="rejilla dos" id="formReglas"></div>
+      <div class="titulo-seccion" style="margin-top:16px"><h2>Spread de apuesta</h2></div>
+      <p class="subtitulo" style="margin-bottom:10px">Unidades según el conteo real, con una suba moderada para no llamar tanto la atención.</p>
+      <div class="rejilla cuatro" id="formSpread"></div>
+      <p class="subtitulo" style="margin-top:14px">Los cambios se guardan en este dispositivo y se aplican a los tres modos.</p>
+    </div>
+  </div>
+
+  <div class="modal-fondo" id="modalTabla" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="titulo-seccion">
+        <h2>Tabla de estrategia básica</h2>
+        <button class="btn" type="button" id="cerrarTabla">Cerrar</button>
+      </div>
+      <p class="subtitulo" id="tablaReglasTxt" style="margin-bottom:10px"></p>
+      <div class="leyenda" style="margin-bottom:10px">
+        <span class="chip"><b>P</b> Pedir</span>
+        <span class="chip"><b>S</b> Plantarse</span>
+        <span class="chip"><b>D</b> Doblar (si no, pedir)</span>
+        <span class="chip"><b>Ds</b> Doblar (si no, plantarse)</span>
+        <span class="chip"><b>Y</b> Dividir</span>
+        <span class="chip"><b>R</b> Rendirse (si no, la otra jugada)</span>
+      </div>
+      <div id="contenedorTabla"></div>
+    </div>
+  </div>
+
+  <script>
+/* Entrenador de Blackjack — Agente Diario
+   Tablas de estrategia basica para 4 a 8 mazos, contrastadas con
+   Wizard of Odds (4-Deck to 8-Deck Blackjack Strategy).
+   Desviaciones Illustrious 18: Don Schlesinger, publicadas en Wizard of Odds (Hi-Lo). */
+const CLAVE_STORAGE = "entrenadorBlackjack.v1";
+const EN_NAVEGADOR = typeof document !== "undefined";
+
+const VALORES = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const PALOS = [
+  { id: "picas", simbolo: "♠", color: "negro" },
+  { id: "corazones", simbolo: "♥", color: "rojo" },
+  { id: "treboles", simbolo: "♣", color: "negro" },
+  { id: "diamantes", simbolo: "♦", color: "rojo" }
+];
+
+const SPREAD_POR_DEFECTO = { tc1: 1, tc2: 2, tc3: 4, tc4: 6 };
+
+const REGLAS_POR_DEFECTO = {
+  mazos: 8,
+  crupierPideBlando17: false,
+  doblarDespuesDeDividir: true,
+  penetracion: 0.5,
+  rendirse: false,
+  unidad: 10,
+  bancaInicial: 1000,
+  pistasIllustrious: true,
+  mostrarApuestaSugerida: true,
+  spread: { tc1: 1, tc2: 2, tc3: 4, tc4: 6 }
+};
+
+/* Illustrious 18 (Hi-Lo, zapato de varios mazos).
+   Si el conteo real es mayor o igual al indice: se hace la desviacion.
+   Seguro: tomar si TC >= 3. */
+const ILLUSTRIOUS_18 = [
+  { id: "seguro", descripcion: "Seguro", indice: 3, tipo: "seguro" },
+  { id: "16v10", descripcion: "16 vs 10", total: 16, crupier: 10, indice: 0, accion: "plantarse", tipo: "dura" },
+  { id: "15v10", descripcion: "15 vs 10", total: 15, crupier: 10, indice: 4, accion: "plantarse", tipo: "dura" },
+  { id: "ttv5", descripcion: "10-10 vs 5", par: 10, crupier: 5, indice: 5, accion: "dividir", tipo: "par" },
+  { id: "ttv6", descripcion: "10-10 vs 6", par: 10, crupier: 6, indice: 4, accion: "dividir", tipo: "par" },
+  { id: "10v10", descripcion: "10 vs 10", total: 10, crupier: 10, indice: 4, accion: "doblar", tipo: "dura" },
+  { id: "12v3", descripcion: "12 vs 3", total: 12, crupier: 3, indice: 2, accion: "plantarse", tipo: "dura" },
+  { id: "12v2", descripcion: "12 vs 2", total: 12, crupier: 2, indice: 3, accion: "plantarse", tipo: "dura" },
+  { id: "11vA", descripcion: "11 vs A", total: 11, crupier: 11, indice: 1, accion: "doblar", tipo: "dura" },
+  { id: "9v2", descripcion: "9 vs 2", total: 9, crupier: 2, indice: 1, accion: "doblar", tipo: "dura" },
+  { id: "10vA", descripcion: "10 vs A", total: 10, crupier: 11, indice: 4, accion: "doblar", tipo: "dura" },
+  { id: "9v7", descripcion: "9 vs 7", total: 9, crupier: 7, indice: 3, accion: "doblar", tipo: "dura" },
+  { id: "16v9", descripcion: "16 vs 9", total: 16, crupier: 9, indice: 5, accion: "plantarse", tipo: "dura" },
+  { id: "13v2", descripcion: "13 vs 2", total: 13, crupier: 2, indice: -1, accion: "plantarse", tipo: "dura" },
+  { id: "12v4", descripcion: "12 vs 4", total: 12, crupier: 4, indice: 0, accion: "plantarse", tipo: "dura" },
+  { id: "12v5", descripcion: "12 vs 5", total: 12, crupier: 5, indice: -2, accion: "plantarse", tipo: "dura" },
+  { id: "12v6", descripcion: "12 vs 6", total: 12, crupier: 6, indice: -1, accion: "plantarse", tipo: "dura" },
+  { id: "13v3", descripcion: "13 vs 3", total: 13, crupier: 3, indice: -2, accion: "plantarse", tipo: "dura" }
+];
+
+function valorPuntos(valor) {
+  if (valor === "A") return 11;
+  if (valor === "J" || valor === "Q" || valor === "K" || valor === "10") return 10;
+  return Number(valor);
+}
+
+function valorHiLo(carta) {
+  const n = valorPuntos(carta.valor);
+  if (carta.valor === "A" || n === 10) return -1;
+  if (n >= 2 && n <= 6) return 1;
+  return 0;
+}
+
+function textoHiLo(n) {
+  if (n > 0) return "+" + n;
+  return String(n);
+}
+
+function barajar(cartas) {
+  const mazo = cartas.slice();
+  for (let i = mazo.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = mazo[i];
+    mazo[i] = mazo[j];
+    mazo[j] = tmp;
+  }
+  return mazo;
+}
+
+function crearZapato(cantidadMazos) {
+  const cartas = [];
+  let id = 0;
+  for (let m = 0; m < cantidadMazos; m++) {
+    for (const palo of PALOS) {
+      for (const valor of VALORES) {
+        cartas.push({
+          id: id++,
+          valor,
+          palo: palo.id,
+          simbolo: palo.simbolo,
+          color: palo.color,
+          mazo: m
+        });
+      }
+    }
+  }
+  return barajar(cartas);
+}
+
+function mazosRestantes(cartasRestantes) {
+  return Math.max(cartasRestantes / 52, 0.25);
+}
+
+function conteoReal(conteoCorriente, cartasRestantes) {
+  return conteoCorriente / mazosRestantes(cartasRestantes);
+}
+
+/* Para apuestas y desviaciones: entero mas cercano (0.5 se aleja de cero). */
+function conteoRealEntero(tc) {
+  if (tc >= 0) return Math.round(tc);
+  return -Math.round(-tc);
+}
+
+function valorMano(cartas) {
+  let total = 0;
+  let ases = 0;
+  for (const carta of cartas) {
+    if (carta.valor === "A") {
+      ases += 1;
+      total += 11;
+    } else {
+      total += valorPuntos(carta.valor);
+    }
+  }
+  while (total > 21 && ases > 0) {
+    total -= 10;
+    ases -= 1;
+  }
+  return { total, blanda: ases > 0, asesComo11: ases };
+}
+
+function esBlackjack(cartas) {
+  return cartas.length === 2 && valorMano(cartas).total === 21;
+}
+
+function esPar(cartas) {
+  return cartas.length === 2 && valorPuntos(cartas[0].valor) === valorPuntos(cartas[1].valor);
+}
+
+function valorCrupier(carta) {
+  return carta.valor === "A" ? 11 : valorPuntos(carta.valor);
+}
+
+function nombreAccion(accion) {
+  return {
+    pedir: "Pedir",
+    plantarse: "Plantarse",
+    doblar: "Doblar",
+    dividir: "Dividir",
+    rendirse: "Rendirse",
+    seguro: "Tomar seguro"
+  }[accion] || accion;
+}
+
+function aplicarFallback(accion, contexto) {
+  if (accion === "doblar" && !contexto.puedeDoblar) return "pedir";
+  if (accion === "doblar-o-plantar" && !contexto.puedeDoblar) return "plantarse";
+  if (accion === "doblar-o-plantar") return "doblar";
+  if (accion === "dividir" && !contexto.puedeDividir) return null;
+  if (accion === "rendirse" && !contexto.puedeRendirse) return null;
+  return accion;
+}
+
+/* Estrategia basica, 4-8 mazos. Primero rendirse, despues dividir, despues duras/blandas.
+   Fuente: Wizard of Odds, 4-Deck to 8-Deck Blackjack Strategy. */
+function jugadaBasica(cartasJugador, cartaCrupier, reglas, contexto) {
+  const up = valorCrupier(cartaCrupier);
+  const mano = valorMano(cartasJugador);
+  const ctx = {
+    puedeDoblar: contexto && contexto.puedeDoblar === true,
+    puedeDividir: contexto && contexto.puedeDividir === true,
+    puedeRendirse: contexto && contexto.puedeRendirse === true
+  };
+  const h17 = !!reglas.crupierPideBlando17;
+  const das = reglas.doblarDespuesDeDividir !== false;
+
+  if (ctx.puedeRendirse) {
+    const parOchos = esPar(cartasJugador) && valorPuntos(cartasJugador[0].valor) === 8;
+    if (mano.total === 16 && !mano.blanda && !parOchos && (up === 9 || up === 10 || up === 11)) {
+      return "rendirse";
+    }
+    if (mano.total === 15 && !mano.blanda && up === 10) return "rendirse";
+    if (h17) {
+      if (mano.total === 15 && !mano.blanda && up === 11) return "rendirse";
+      if (mano.total === 17 && !mano.blanda && up === 11) return "rendirse";
+      if (parOchos && up === 11) return "rendirse";
+    }
+  }
+
+  if (ctx.puedeDividir && esPar(cartasJugador)) {
+    const par = valorPuntos(cartasJugador[0].valor);
+    const esAs = cartasJugador[0].valor === "A";
+    if (esAs || par === 8) return "dividir";
+    if (par === 9 && up !== 7 && up !== 10 && up !== 11) return "dividir";
+    if (par === 7 && up >= 2 && up <= 7) return "dividir";
+    if (par === 6) {
+      if (up >= 3 && up <= 6) return "dividir";
+      if (up === 2 && das) return "dividir";
+    }
+    if (par === 2 || par === 3) {
+      if (up >= 4 && up <= 7) return "dividir";
+      if ((up === 2 || up === 3) && das) return "dividir";
+    }
+    if (par === 4 && das && (up === 5 || up === 6)) return "dividir";
+    /* 5s y 10s nunca se dividen: siguen como total duro. */
+  }
+
+  if (mano.blanda) {
+    const total = mano.total;
+    if (total >= 20) return "plantarse";
+    if (total === 19) {
+      if (h17 && up === 6) return aplicarFallback("doblar-o-plantar", ctx);
+      return "plantarse";
+    }
+    if (total === 18) {
+      if (up >= 3 && up <= 6) return aplicarFallback("doblar-o-plantar", ctx);
+      if (h17 && up === 2) return aplicarFallback("doblar-o-plantar", ctx);
+      if (up === 2 || up === 7 || up === 8) return "plantarse";
+      return "pedir";
+    }
+    if (total === 17) {
+      if (up >= 3 && up <= 6) return aplicarFallback("doblar", ctx);
+      return "pedir";
+    }
+    if (total === 15 || total === 16) {
+      if (up >= 4 && up <= 6) return aplicarFallback("doblar", ctx);
+      return "pedir";
+    }
+    if (total === 13 || total === 14) {
+      if (up === 5 || up === 6) return aplicarFallback("doblar", ctx);
+      return "pedir";
+    }
+    return "pedir";
+  }
+
+  const total = mano.total;
+  if (total >= 17) return "plantarse";
+  if (total >= 13 && total <= 16) return up >= 2 && up <= 6 ? "plantarse" : "pedir";
+  if (total === 12) return up >= 4 && up <= 6 ? "plantarse" : "pedir";
+  if (total === 11) {
+    if (up === 11 && !h17) return "pedir";
+    return aplicarFallback("doblar", ctx);
+  }
+  if (total === 10) {
+    if (up === 10 || up === 11) return "pedir";
+    return aplicarFallback("doblar", ctx);
+  }
+  if (total === 9) {
+    if (up >= 3 && up <= 6) return aplicarFallback("doblar", ctx);
+    return "pedir";
+  }
+  return "pedir";
+}
+
+function buscarDesviacion18(cartasJugador, cartaCrupier, contexto, tcEntero) {
+  const up = valorCrupier(cartaCrupier);
+  const mano = valorMano(cartasJugador);
+  const par = esPar(cartasJugador) ? valorPuntos(cartasJugador[0].valor) : null;
+
+  for (const item of ILLUSTRIOUS_18) {
+    if (item.tipo === "seguro") continue;
+    if (item.tipo === "par") {
+      if (par === item.par && up === item.crupier && contexto.puedeDividir && tcEntero >= item.indice) {
+        return item;
+      }
+      continue;
+    }
+    if (mano.blanda) continue;
+    if (mano.total !== item.total || up !== item.crupier) continue;
+    if (item.accion === "doblar" && !contexto.puedeDoblar) continue;
+    if (tcEntero >= item.indice) return item;
+    if (tcEntero < item.indice && item.accion === "plantarse") {
+      return Object.assign({}, item, { accion: "pedir", porDebajo: true });
+    }
+  }
+  return null;
+}
+
+function jugadaConDesviaciones(cartasJugador, cartaCrupier, reglas, contexto, tcEntero) {
+  const basica = jugadaBasica(cartasJugador, cartaCrupier, reglas, contexto);
+  if (typeof tcEntero !== "number") return { accion: basica, desviacion: null, basica: basica };
+  /* Si la básica rinde, no se pisa con Illustrious 18 (eso sería Fab 4). */
+  if (basica === "rendirse") return { accion: basica, desviacion: null, basica: basica };
+  const desv = buscarDesviacion18(cartasJugador, cartaCrupier, contexto, tcEntero);
+  if (!desv) return { accion: basica, desviacion: null, basica: basica };
+  if (desv.porDebajo) return { accion: "pedir", desviacion: desv, basica: basica };
+  return { accion: desv.accion, desviacion: desv, basica: basica };
+}
+
+function unidadesRecomendadas(tcEntero, spread) {
+  const s = spread || SPREAD_POR_DEFECTO;
+  if (tcEntero >= 4) return Number(s.tc4) || 6;
+  if (tcEntero >= 3) return Number(s.tc3) || 4;
+  if (tcEntero >= 2) return Number(s.tc2) || 2;
+  return Number(s.tc1) || 1;
+}
+
+function pagarMano(totalJugador, totalCrupier, opciones) {
+  if (opciones && opciones.rendida) return -0.5 * opciones.apuesta;
+  if (opciones && opciones.blackjackJugador && !opciones.blackjackCrupier) return 1.5 * opciones.apuesta;
+  if (opciones && opciones.blackjackJugador && opciones.blackjackCrupier) return 0;
+  if (opciones && opciones.blackjackCrupier) return -opciones.apuesta;
+  if (totalJugador > 21) return -opciones.apuesta;
+  if (totalCrupier > 21) return opciones.apuesta;
+  if (totalJugador > totalCrupier) return opciones.apuesta;
+  if (totalJugador < totalCrupier) return -opciones.apuesta;
+  return 0;
+}
+
+function estadisticasVacias() {
+  return {
+    conteo: { intentosCorriente: 0, aciertosCorriente: 0, intentosReal: 0, aciertosReal: 0, tiempoMs: 0 },
+    estrategia: {
+      duras: { ok: 0, total: 0 },
+      blandas: { ok: 0, total: 0 },
+      pares: { ok: 0, total: 0 }
+    },
+    mesa: { manos: 0, ganancia: 0, quizzesOk: 0, quizzesTotal: 0 }
+  };
+}
+
+function cargarEstado() {
+  const base = {
+    reglas: Object.assign({}, REGLAS_POR_DEFECTO, { spread: Object.assign({}, SPREAD_POR_DEFECTO) }),
+    stats: estadisticasVacias()
+  };
+  if (typeof localStorage === "undefined") return base;
+  try {
+    const raw = localStorage.getItem(CLAVE_STORAGE);
+    if (!raw) return base;
+    const data = JSON.parse(raw);
+    const reglasIn = data.reglas || {};
+    return {
+      reglas: Object.assign({}, base.reglas, reglasIn, {
+        spread: Object.assign({}, SPREAD_POR_DEFECTO, reglasIn.spread || {})
+      }),
+      stats: {
+        conteo: Object.assign({}, base.stats.conteo, (data.stats || {}).conteo || {}),
+        estrategia: {
+          duras: Object.assign({}, base.stats.estrategia.duras, ((data.stats || {}).estrategia || {}).duras || {}),
+          blandas: Object.assign({}, base.stats.estrategia.blandas, ((data.stats || {}).estrategia || {}).blandas || {}),
+          pares: Object.assign({}, base.stats.estrategia.pares, ((data.stats || {}).estrategia || {}).pares || {})
+        },
+        mesa: Object.assign({}, base.stats.mesa, (data.stats || {}).mesa || {})
+      }
+    };
+  } catch (err) {
+    return base;
+  }
+}
+
+function guardarEstado(estado) {
+  if (typeof localStorage === "undefined") return;
+  localStorage.setItem(CLAVE_STORAGE, JSON.stringify(estado));
+}
+
+function porcentaje(ok, total) {
+  if (!total) return "—";
+  return Math.round((ok / total) * 100) + "%";
+}
+
+function etiquetaReglas(reglas) {
+  const s17 = reglas.crupierPideBlando17 ? "H17 (pide en 17 blando)" : "S17 (se planta en 17 blando)";
+  const das = reglas.doblarDespuesDeDividir ? "DAS sí" : "DAS no";
+  const rend = reglas.rendirse ? "rendición tardía sí" : "sin rendición";
+  const pen = Math.round(reglas.penetracion * 100);
+  return reglas.mazos + " mazos · " + s17 + " · " + das + " · " + rend + " · corte al " + pen + "%";
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    VALORES: VALORES,
+    PALOS: PALOS,
+    ILLUSTRIOUS_18: ILLUSTRIOUS_18,
+    REGLAS_POR_DEFECTO: REGLAS_POR_DEFECTO,
+    SPREAD_POR_DEFECTO: SPREAD_POR_DEFECTO,
+    valorPuntos: valorPuntos,
+    valorHiLo: valorHiLo,
+    textoHiLo: textoHiLo,
+    barajar: barajar,
+    crearZapato: crearZapato,
+    mazosRestantes: mazosRestantes,
+    conteoReal: conteoReal,
+    conteoRealEntero: conteoRealEntero,
+    valorMano: valorMano,
+    esBlackjack: esBlackjack,
+    esPar: esPar,
+    valorCrupier: valorCrupier,
+    jugadaBasica: jugadaBasica,
+    buscarDesviacion18: buscarDesviacion18,
+    jugadaConDesviaciones: jugadaConDesviaciones,
+    unidadesRecomendadas: unidadesRecomendadas,
+    pagarMano: pagarMano,
+    nombreAccion: nombreAccion
+  };
+}
+if (EN_NAVEGADOR) {
+  const estado = cargarEstado();
+  const $ = function (id) { return document.getElementById(id); };
+
+  function cartaHTML(carta, opciones) {
+    const opt = opciones || {};
+    if (opt.oculta) {
+      return '<div class="carta oculta' + (opt.chica ? " chica" : "") + '" aria-label="Carta boca abajo"></div>';
+    }
+    const cls = ["carta", carta.color];
+    if (opt.chica) cls.push("chica");
+    const badge = opt.mostrarHiLo ? '<span class="badge-hi">' + textoHiLo(valorHiLo(carta)) + "</span>" : "";
+    const aria = carta.valor + " de " + carta.palo;
+    return (
+      '<div class="' + cls.join(" ") + '" aria-label="' + aria + '">' +
+        badge +
+        '<div class="rango">' + carta.valor + "</div>" +
+        '<div class="palo-centro">' + carta.simbolo + "</div>" +
+        '<div class="palo">' + carta.simbolo + "</div>" +
+      "</div>"
+    );
+  }
+
+  function pintarFormReglas() {
+    const r = estado.reglas;
+    const opsMazos = [1,2,3,4,5,6,7,8].map(function (n) {
+      return '<option value="' + n + '"' + (r.mazos === n ? " selected" : "") + ">" + n + "</option>";
+    }).join("");
+    $("formReglas").innerHTML =
+      '<label class="campo">Mazos<select id="regMazos">' + opsMazos + "</select></label>" +
+      '<label class="campo">Crupier con 17 blando<select id="regS17">' +
+        '<option value="s17"' + (r.crupierPideBlando17 ? "" : " selected") + ">Se planta (S17)</option>" +
+        '<option value="h17"' + (r.crupierPideBlando17 ? " selected" : "") + ">Pide (H17)</option>" +
+      "</select></label>" +
+      '<label class="campo">Doblar después de dividir (DAS)<select id="regDas">' +
+        '<option value="si"' + (r.doblarDespuesDeDividir ? " selected" : "") + ">Sí</option>" +
+        '<option value="no"' + (r.doblarDespuesDeDividir ? "" : " selected") + ">No</option>" +
+      "</select></label>" +
+      '<label class="campo">Rendición tardía<select id="regRend">' +
+        '<option value="no"' + (r.rendirse ? "" : " selected") + ">No</option>" +
+        '<option value="si"' + (r.rendirse ? " selected" : "") + ">Sí</option>" +
+      "</select></label>" +
+      '<label class="campo" id="labPen">Penetración del zapato (' + Math.round(r.penetracion * 100) + '%)' +
+        '<input id="regPen" type="range" min="40" max="80" step="5" value="' + Math.round(r.penetracion * 100) + '">' +
+      "</label>" +
+      '<label class="campo">Unidad de apuesta (plata de mentira)' +
+        '<input id="regUnidad" type="number" min="1" max="100" value="' + r.unidad + '">' +
+      "</label>" +
+      '<label class="campo">Banca inicial' +
+        '<input id="regBanca" type="number" min="100" max="100000" step="50" value="' + r.bancaInicial + '">' +
+      "</label>" +
+      '<label class="check"><input type="checkbox" id="regPistas"' + (r.pistasIllustrious ? " checked" : "") + "> Pistas Illustrious 18 en la mesa</label>" +
+      '<label class="check"><input type="checkbox" id="regApuesta"' + (r.mostrarApuestaSugerida ? " checked" : "") + "> Mostrar apuesta sugerida según el conteo</label>";
+    $("formSpread").innerHTML =
+      '<label class="campo">Unidades con TC ≤ 1<input id="sp1" type="number" min="1" max="20" value="' + r.spread.tc1 + '"></label>' +
+      '<label class="campo">Unidades con TC 2<input id="sp2" type="number" min="1" max="20" value="' + r.spread.tc2 + '"></label>' +
+      '<label class="campo">Unidades con TC 3<input id="sp3" type="number" min="1" max="20" value="' + r.spread.tc3 + '"></label>' +
+      '<label class="campo">Unidades con TC 4 o más<input id="sp4" type="number" min="1" max="20" value="' + r.spread.tc4 + '"></label>';
+
+    function persistir() {
+      estado.reglas.mazos = Number($("regMazos").value);
+      estado.reglas.crupierPideBlando17 = $("regS17").value === "h17";
+      estado.reglas.doblarDespuesDeDividir = $("regDas").value === "si";
+      estado.reglas.rendirse = $("regRend").value === "si";
+      estado.reglas.penetracion = Number($("regPen").value) / 100;
+      estado.reglas.unidad = Math.max(1, Number($("regUnidad").value) || 10);
+      estado.reglas.bancaInicial = Math.max(100, Number($("regBanca").value) || 1000);
+      estado.reglas.pistasIllustrious = $("regPistas").checked;
+      estado.reglas.mostrarApuestaSugerida = $("regApuesta").checked;
+      estado.reglas.spread = {
+        tc1: Number($("sp1").value) || 1,
+        tc2: Number($("sp2").value) || 2,
+        tc3: Number($("sp3").value) || 4,
+        tc4: Number($("sp4").value) || 6
+      };
+      $("labPen").childNodes[0].textContent = "Penetración del zapato (" + $("regPen").value + "%) ";
+      guardarEstado(estado);
+    }
+    $("formReglas").querySelectorAll("input,select").forEach(function (el) {
+      el.addEventListener("change", persistir);
+      if (el.type === "range") el.addEventListener("input", persistir);
+    });
+    $("formSpread").querySelectorAll("input").forEach(function (el) {
+      el.addEventListener("change", persistir);
+    });
+  }
+
+  const vistas = {
+    conteo: $("vista-conteo"),
+    estrategia: $("vista-estrategia"),
+    mesa: $("vista-mesa"),
+    como: $("vista-como"),
+    stats: $("vista-stats")
+  };
+  let modoActual = "conteo";
+
+  function mostrarModo(modo) {
+    modoActual = modo;
+    Object.keys(vistas).forEach(function (k) {
+      vistas[k].classList.toggle("oculta", k !== modo);
+    });
+    document.querySelectorAll("nav.modos button").forEach(function (b) {
+      b.classList.toggle("activo", b.dataset.modo === modo);
+    });
+    if (modo === "estrategia" && !estrategia.iniciada) nuevaManoEstrategia();
+    if (modo === "stats") pintarStats();
+    if (modo === "como") pintarComo();
+  }
+  document.querySelectorAll("nav.modos button").forEach(function (b) {
+    b.addEventListener("click", function () { mostrarModo(b.dataset.modo); });
+  });
+
+  $("btnReglas").addEventListener("click", function () {
+    pintarFormReglas();
+    $("modalReglas").classList.add("abierto");
+  });
+  $("cerrarReglas").addEventListener("click", function () { $("modalReglas").classList.remove("abierto"); });
+  $("modalReglas").addEventListener("click", function (e) {
+    if (e.target.id === "modalReglas") e.target.classList.remove("abierto");
+  });
+  $("cerrarTabla").addEventListener("click", function () { $("modalTabla").classList.remove("abierto"); });
+  $("modalTabla").addEventListener("click", function (e) {
+    if (e.target.id === "modalTabla") e.target.classList.remove("abierto");
+  });
+  $("btnResetStats").addEventListener("click", function () {
+    if (confirm("¿Borrás las estadísticas guardadas en este dispositivo?")) {
+      estado.stats = estadisticasVacias();
+      guardarEstado(estado);
+      pintarStats();
+      if ($("conteoStats")) pintarStatsConteo();
+      if ($("estStats")) pintarStatsEstrategia();
+    }
+  });
+
+  const conteoUI = {
+    corriendo: false,
+    pausado: false,
+    timer: null,
+    zapato: [],
+    indice: 0,
+    corriente: 0,
+    fase: "idle",
+    inicioPregunta: 0,
+    totalCorrida: 0
+  };
+
+  function pintarVistaConteo() {
+    vistas.conteo.innerHTML =
+      '<div class="panel">' +
+        '<div class="titulo-seccion"><h2>Conteo rápido</h2><span class="subtitulo" id="conteoReglasLabel"></span></div>' +
+        '<div class="rejilla tres">' +
+          '<label class="campo">Velocidad <span id="velTxt"></span>' +
+            '<input id="conteoVel" type="range" min="250" max="2500" step="50" value="900">' +
+          "</label>" +
+          '<label class="campo">Cómo salen las cartas<select id="conteoGrupo">' +
+            '<option value="una">De a una</option>' +
+            '<option value="pares" selected>De a pares (como una mano)</option>' +
+            '<option value="ronda">En ronda de mesa (6 a 10 cartas)</option>' +
+          "</select></label>" +
+          '<label class="campo">Cartas de la corrida<select id="conteoLargo">' +
+            '<option value="24">24</option>' +
+            '<option value="52" selected>52 (un mazo)</option>' +
+            '<option value="104">104 (dos mazos)</option>' +
+            '<option value="corte">Hasta el corte del zapato</option>' +
+          "</select></label>" +
+        "</div>" +
+        '<div class="fila-botones" style="margin-top:12px">' +
+          '<label class="check"><input type="checkbox" id="conteoLeyenda" checked> Mostrar leyenda Hi-Lo</label>' +
+          '<label class="check"><input type="checkbox" id="conteoBadge"> Mostrar +1/0/−1 en cada carta</label>' +
+        "</div>" +
+        '<div class="leyenda" id="cajaLeyenda" style="margin-top:10px">' +
+          '<span class="chip">2 a 6 = <b>+1</b></span>' +
+          '<span class="chip">7, 8 y 9 = <b>0</b></span>' +
+          '<span class="chip">10, J, Q, K y A = <b>−1</b></span>' +
+        "</div>" +
+      "</div>" +
+      '<div class="escenario-cartas">' +
+        '<div class="etiqueta-mano" id="conteoEstado">Listo para empezar</div>' +
+        '<div id="conteoCartas" class="mano"></div>' +
+        '<div class="progreso" style="width:min(420px,100%)"><span id="conteoBarra"></span></div>' +
+      "</div>" +
+      '<div class="panel oculta" id="cajaPregunta">' +
+        '<div class="titulo-seccion"><h2 id="preguntaTitulo">¿Cuál es el conteo corriente?</h2></div>' +
+        '<p class="subtitulo" id="preguntaAyuda" style="margin-bottom:10px"></p>' +
+        '<div class="fila-botones">' +
+          '<input class="entrada-conteo" id="respuestaConteo" type="number" inputmode="decimal" step="any">' +
+          '<button class="btn btn-oro" type="button" id="btnConfirmarConteo">Confirmar</button>' +
+        "</div>" +
+        '<div id="feedbackConteo" style="margin-top:12px"></div>' +
+      "</div>" +
+      '<div class="fila-botones">' +
+        '<button class="btn btn-oro" type="button" id="btnStartConteo">Empezar</button>' +
+        '<button class="btn" type="button" id="btnPausaConteo" disabled>Pausa</button>' +
+        '<button class="btn" type="button" id="btnPreguntarYa" disabled>Preguntar ahora</button>' +
+      "</div>" +
+      '<div class="stats" id="conteoStats"></div>';
+
+    const vel = $("conteoVel");
+    function actualizarVel() { $("velTxt").textContent = (Number(vel.value) / 1000).toFixed(2) + " s"; }
+    vel.addEventListener("input", actualizarVel);
+    actualizarVel();
+    $("conteoLeyenda").addEventListener("change", function () {
+      $("cajaLeyenda").classList.toggle("oculta", !$("conteoLeyenda").checked);
+    });
+    $("btnStartConteo").addEventListener("click", empezarConteo);
+    $("btnPausaConteo").addEventListener("click", pausarConteo);
+    $("btnPreguntarYa").addEventListener("click", function () { preguntarConteo("manual"); });
+    $("btnConfirmarConteo").addEventListener("click", confirmarConteo);
+    $("respuestaConteo").addEventListener("keydown", function (e) { if (e.key === "Enter") confirmarConteo(); });
+    pintarStatsConteo();
+    $("conteoReglasLabel").textContent = etiquetaReglas(estado.reglas);
+  }
+
+  function pintarStatsConteo() {
+    const c = estado.stats.conteo;
+    const t = (c.intentosCorriente + c.intentosReal) ? Math.round(c.tiempoMs / Math.max(c.intentosCorriente + c.intentosReal, 1)) : 0;
+    $("conteoStats").innerHTML =
+      '<div class="stat"><div class="k">Corriente</div><div class="v">' + c.aciertosCorriente + "/" + c.intentosCorriente + " " + porcentaje(c.aciertosCorriente, c.intentosCorriente) + "</div></div>" +
+      '<div class="stat"><div class="k">Conteo real</div><div class="v">' + c.aciertosReal + "/" + c.intentosReal + " " + porcentaje(c.aciertosReal, c.intentosReal) + "</div></div>" +
+      '<div class="stat"><div class="k">Tiempo medio</div><div class="v">' + (t ? (t / 1000).toFixed(1) + " s" : "—") + "</div></div>";
+  }
+
+  function tamañoGrupo() {
+    const modo = $("conteoGrupo").value;
+    if (modo === "una") return 1;
+    if (modo === "pares") return 2;
+    return 6 + Math.floor(Math.random() * 5);
+  }
+
+  function largoCorrida(zapato) {
+    const v = $("conteoLargo").value;
+    if (v === "corte") return Math.max(1, Math.floor(zapato.length * estado.reglas.penetracion));
+    return Math.min(zapato.length, Number(v));
+  }
+
+  function empezarConteo() {
+    clearTimeout(conteoUI.timer);
+    conteoUI.zapato = crearZapato(estado.reglas.mazos);
+    conteoUI.totalCorrida = largoCorrida(conteoUI.zapato);
+    conteoUI.indice = 0;
+    conteoUI.corriente = 0;
+    conteoUI.corriendo = true;
+    conteoUI.pausado = false;
+    conteoUI.fase = "cartas";
+    $("cajaPregunta").classList.add("oculta");
+    $("btnPausaConteo").disabled = false;
+    $("btnPreguntarYa").disabled = false;
+    $("btnStartConteo").textContent = "Reiniciar";
+    $("btnPausaConteo").textContent = "Pausa";
+    $("conteoReglasLabel").textContent = etiquetaReglas(estado.reglas);
+    $("conteoEstado").textContent = "Observá y llevá el conteo";
+    siguienteTandaConteo();
+  }
+
+  function pausarConteo() {
+    if (!conteoUI.corriendo) return;
+    conteoUI.pausado = !conteoUI.pausado;
+    $("btnPausaConteo").textContent = conteoUI.pausado ? "Seguir" : "Pausa";
+    if (!conteoUI.pausado && conteoUI.fase === "cartas") siguienteTandaConteo();
+  }
+
+  function siguienteTandaConteo() {
+    if (!conteoUI.corriendo || conteoUI.pausado || conteoUI.fase !== "cartas") return;
+    if (conteoUI.indice >= conteoUI.totalCorrida) {
+      preguntarConteo("final");
+      return;
+    }
+    const n = Math.min(tamañoGrupo(), conteoUI.totalCorrida - conteoUI.indice);
+    const tanda = [];
+    for (let i = 0; i < n; i++) {
+      const carta = conteoUI.zapato[conteoUI.indice];
+      conteoUI.indice += 1;
+      conteoUI.corriente += valorHiLo(carta);
+      tanda.push(carta);
+    }
+    const mostrar = $("conteoBadge").checked;
+    $("conteoCartas").innerHTML = tanda.map(function (c) { return cartaHTML(c, { mostrarHiLo: mostrar }); }).join("");
+    const pct = Math.round((conteoUI.indice / conteoUI.totalCorrida) * 100);
+    $("conteoBarra").style.width = pct + "%";
+    $("conteoEstado").textContent = "Cartas vistas: " + conteoUI.indice + " / " + conteoUI.totalCorrida;
+    const queda = conteoUI.totalCorrida - conteoUI.indice;
+    const tocaControl = queda > 0 && (Math.random() < 0.16 || (conteoUI.indice > 12 && conteoUI.indice % 20 === 0));
+    const espera = Number($("conteoVel").value);
+    conteoUI.timer = setTimeout(function () {
+      if (tocaControl) preguntarConteo("control");
+      else siguienteTandaConteo();
+    }, espera);
+  }
+
+  function preguntarConteo(tipo) {
+    clearTimeout(conteoUI.timer);
+    if (!conteoUI.corriendo) return;
+    conteoUI.fase = "preguntar-corriente";
+    conteoUI.tipoPregunta = tipo;
+    conteoUI.inicioPregunta = Date.now();
+    $("cajaPregunta").classList.remove("oculta");
+    $("preguntaTitulo").textContent = "¿Cuál es el conteo corriente?";
+    $("preguntaAyuda").textContent = tipo === "final"
+      ? "Se terminó la corrida. Anotá el conteo corriente (la suma Hi-Lo de todas las cartas que viste)."
+      : "Control en el medio. Anotá el conteo corriente hasta acá.";
+    $("respuestaConteo").value = "";
+    $("feedbackConteo").innerHTML = "";
+    $("respuestaConteo").focus();
+  }
+
+  function confirmarConteo() {
+    const raw = $("respuestaConteo").value.trim().replace(",", ".");
+    if (raw === "") return;
+    const valor = Number(raw);
+    if (Number.isNaN(valor)) return;
+    const demora = Date.now() - conteoUI.inicioPregunta;
+    estado.stats.conteo.tiempoMs += demora;
+
+    if (conteoUI.fase === "preguntar-corriente") {
+      const ok = valor === conteoUI.corriente;
+      estado.stats.conteo.intentosCorriente += 1;
+      if (ok) estado.stats.conteo.aciertosCorriente += 1;
+      $("feedbackConteo").innerHTML = '<div class="resultado ' + (ok ? "ok" : "mal") + '">' +
+        (ok ? "Bien. El conteo corriente es " + textoHiLo(conteoUI.corriente) + "."
+            : "Era " + textoHiLo(conteoUI.corriente) + ". Tu respuesta: " + textoHiLo(valor) + ".") +
+        " · " + (demora / 1000).toFixed(1) + " s</div>";
+      const restan = estado.reglas.mazos * 52 - conteoUI.indice;
+      const mazos = mazosRestantes(restan);
+      conteoUI.tcCorrecto = conteoReal(conteoUI.corriente, restan);
+      conteoUI.fase = "preguntar-real";
+      $("preguntaTitulo").textContent = "¿Cuál es el conteo real?";
+      $("preguntaAyuda").textContent = "Conteo real = corriente ÷ mazos que quedan. Quedan " +
+        mazos.toFixed(2) + " mazos (" + restan + " cartas). Podés poner el decimal o el entero más cercano.";
+      $("respuestaConteo").value = "";
+      $("respuestaConteo").focus();
+    } else if (conteoUI.fase === "preguntar-real") {
+      const tc = conteoUI.tcCorrecto;
+      const entero = conteoRealEntero(tc);
+      const ok = Math.abs(valor - tc) <= 0.3 || valor === entero;
+      estado.stats.conteo.intentosReal += 1;
+      if (ok) estado.stats.conteo.aciertosReal += 1;
+      $("feedbackConteo").insertAdjacentHTML("beforeend",
+        '<div class="resultado ' + (ok ? "ok" : "mal") + '" style="margin-top:8px">' +
+        (ok ? "Bien. " : "Casi. ") +
+        "El conteo real es " + tc.toFixed(2) + " (se redondea a " + textoHiLo(entero) + ")." +
+        (ok ? "" : " Tu respuesta: " + valor + ".") +
+        "</div>");
+      guardarEstado(estado);
+      pintarStatsConteo();
+      if (conteoUI.tipoPregunta === "final" || conteoUI.indice >= conteoUI.totalCorrida) {
+        conteoUI.corriendo = false;
+        conteoUI.fase = "idle";
+        $("btnPausaConteo").disabled = true;
+        $("btnPreguntarYa").disabled = true;
+        $("btnStartConteo").textContent = "Otra corrida";
+        $("conteoEstado").textContent = "Corrida terminada";
+      } else {
+        conteoUI.fase = "cartas";
+        setTimeout(function () {
+          $("cajaPregunta").classList.add("oculta");
+          siguienteTandaConteo();
+        }, 900);
+      }
+    }
+  }
+
+  const estrategia = { iniciada: false, cartas: [], crupier: null, respondida: false };
+
+  function categoriaMano(cartas) {
+    if (esPar(cartas)) return "pares";
+    if (valorMano(cartas).blanda) return "blandas";
+    return "duras";
+  }
+
+  function contextoEstrategia(cartas) {
+    return {
+      puedeDoblar: true,
+      puedeDividir: esPar(cartas),
+      puedeRendirse: !!estado.reglas.rendirse
+    };
+  }
+
+  function nuevaManoEstrategia() {
+    const zapato = crearZapato(estado.reglas.mazos);
+    estrategia.cartas = [zapato[0], zapato[1]];
+    estrategia.crupier = zapato[2];
+    estrategia.respondida = false;
+    estrategia.iniciada = true;
+    estrategia.correcta = jugadaBasica(estrategia.cartas, estrategia.crupier, estado.reglas, contextoEstrategia(estrategia.cartas));
+    pintarManoEstrategia();
+  }
+
+  function pintarVistaEstrategia() {
+    vistas.estrategia.innerHTML =
+      '<div class="panel">' +
+        '<div class="titulo-seccion"><h2>Estrategia básica</h2><span class="subtitulo" id="estReglasLabel"></span></div>' +
+        '<p class="subtitulo">Te doy una mano contra la carta visible del crupier. Elegí la jugada correcta según las reglas configuradas.</p>' +
+        '<div class="fila-botones" style="margin-top:10px">' +
+          '<button class="btn" type="button" id="btnVerTabla">Ver tabla completa</button>' +
+          '<button class="btn" type="button" id="btnOtraEst">Otra mano</button>' +
+        "</div>" +
+      "</div>" +
+      '<div class="escenario-cartas">' +
+        '<div class="etiqueta-mano">Crupier</div>' +
+        '<div id="estCrupier" class="mano"></div>' +
+        '<div class="etiqueta-mano" id="estJugadorLabel">Tu mano</div>' +
+        '<div id="estJugador" class="mano"></div>' +
+      "</div>" +
+      '<div class="acciones-fijas" id="estBotones"></div>' +
+      '<div id="estFeedback"></div>' +
+      '<div class="stats" id="estStats"></div>';
+    $("btnVerTabla").addEventListener("click", mostrarTabla);
+    $("btnOtraEst").addEventListener("click", nuevaManoEstrategia);
+    pintarStatsEstrategia();
+    if (estrategia.iniciada) pintarManoEstrategia();
+  }
+
+  function pintarStatsEstrategia() {
+    const e = estado.stats.estrategia;
+    const totOk = e.duras.ok + e.blandas.ok + e.pares.ok;
+    const tot = e.duras.total + e.blandas.total + e.pares.total;
+    $("estStats").innerHTML =
+      '<div class="stat"><div class="k">Total</div><div class="v">' + totOk + "/" + tot + " " + porcentaje(totOk, tot) + "</div></div>" +
+      '<div class="stat"><div class="k">Duras</div><div class="v">' + e.duras.ok + "/" + e.duras.total + " " + porcentaje(e.duras.ok, e.duras.total) + "</div></div>" +
+      '<div class="stat"><div class="k">Blandas</div><div class="v">' + e.blandas.ok + "/" + e.blandas.total + " " + porcentaje(e.blandas.ok, e.blandas.total) + "</div></div>" +
+      '<div class="stat"><div class="k">Pares</div><div class="v">' + e.pares.ok + "/" + e.pares.total + " " + porcentaje(e.pares.ok, e.pares.total) + "</div></div>";
+  }
+
+  function pintarManoEstrategia() {
+    $("estReglasLabel").textContent = etiquetaReglas(estado.reglas);
+    $("estCrupier").innerHTML = cartaHTML(estrategia.crupier);
+    $("estJugador").innerHTML = estrategia.cartas.map(function (c) { return cartaHTML(c); }).join("");
+    const mano = valorMano(estrategia.cartas);
+    const tipo = categoriaMano(estrategia.cartas);
+    $("estJugadorLabel").textContent = "Tu mano · " + (mano.blanda ? "blando " : "") + mano.total +
+      (tipo === "pares" ? " (par)" : "");
+    const acciones = ["pedir", "plantarse", "doblar"];
+    if (esPar(estrategia.cartas)) acciones.push("dividir");
+    if (estado.reglas.rendirse) acciones.push("rendirse");
+    $("estBotones").innerHTML = acciones.map(function (a) {
+      return '<button class="btn btn-grande" type="button" data-accion="' + a + '"' +
+        (estrategia.respondida ? " disabled" : "") + ">" + nombreAccion(a) + "</button>";
+    }).join("");
+    $("estBotones").querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { responderEstrategia(b.dataset.accion); });
+    });
+    $("estFeedback").innerHTML = "";
+  }
+
+  function responderEstrategia(accion) {
+    if (estrategia.respondida) return;
+    const permitidas = ["pedir", "plantarse", "doblar"];
+    if (esPar(estrategia.cartas)) permitidas.push("dividir");
+    if (estado.reglas.rendirse) permitidas.push("rendirse");
+    if (permitidas.indexOf(accion) === -1) return;
+    estrategia.respondida = true;
+    const correcta = estrategia.correcta;
+    const ok = accion === correcta;
+    const cat = categoriaMano(estrategia.cartas);
+    estado.stats.estrategia[cat].total += 1;
+    if (ok) estado.stats.estrategia[cat].ok += 1;
+    guardarEstado(estado);
+    $("estFeedback").innerHTML = '<div class="resultado ' + (ok ? "ok" : "mal") + '">' +
+      (ok ? "Bien: " + nombreAccion(correcta) + "."
+          : "No. La jugada correcta es " + nombreAccion(correcta) + ". Elegiste " + nombreAccion(accion) + ".") +
+      "</div>";
+    $("estBotones").querySelectorAll("button").forEach(function (b) {
+      b.disabled = true;
+      if (b.dataset.accion === correcta) b.classList.add("btn-verde");
+      if (b.dataset.accion === accion && !ok) b.classList.add("btn-rojo");
+    });
+    pintarStatsEstrategia();
+  }
+
+  function codigoCelda(accion) {
+    if (accion === "pedir") return "P";
+    if (accion === "plantarse") return "S";
+    if (accion === "doblar") return "D";
+    if (accion === "dividir") return "Y";
+    if (accion === "rendirse") return "R";
+    return accion;
+  }
+
+  function cartaFalsa(valor) {
+    return { valor: valor, palo: "picas", simbolo: "♠", color: "negro" };
+  }
+
+  function mostrarTabla() {
+    const reglas = estado.reglas;
+    $("tablaReglasTxt").textContent = etiquetaReglas(reglas) + ". Fuente de las jugadas: Wizard of Odds, estrategia para 4 a 8 mazos.";
+    const ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    function cartaUp(n) {
+      return cartaFalsa(n === 11 ? "A" : String(n));
+    }
+    function fila(etiqueta, cartas, ctxBase) {
+      const tds = ups.map(function (u) {
+        const acc = jugadaBasica(cartas, cartaUp(u), reglas, ctxBase);
+        let codigo = codigoCelda(acc);
+        if (ctxBase.puedeDoblar && acc === "doblar") {
+          const sinDoblar = jugadaBasica(cartas, cartaUp(u), reglas, Object.assign({}, ctxBase, { puedeDoblar: false }));
+          if (sinDoblar === "plantarse") codigo = "Ds";
+        }
+        const cls = codigo === "Ds" ? "Ds" : codigo;
+        return '<td class="a-' + cls + '">' + codigo + "</td>";
+      }).join("");
+      return "<tr><td class='fila'>" + etiqueta + "</td>" + tds + "</tr>";
+    }
+    const cabeza = "<tr><th>Mano</th>" + ups.map(function (u) { return "<th>" + (u === 11 ? "A" : u) + "</th>"; }).join("") + "</tr>";
+    let html = "";
+    html += "<h3 style='margin:8px 0'>Totales duros</h3><div class='tabla-wrap'><table class='estrategia'>" + cabeza;
+    const duras = [
+      ["8", ["5", "3"]], ["9", ["6", "3"]], ["10", ["6", "4"]], ["11", ["6", "5"]],
+      ["12", ["8", "4"]], ["13", ["10", "3"]], ["14", ["10", "4"]], ["15", ["10", "5"]],
+      ["16", ["10", "6"]], ["17", ["10", "7"]]
+    ];
+    duras.forEach(function (row) {
+      const cartas = [cartaFalsa(row[1][0]), cartaFalsa(row[1][1])];
+      html += fila(row[0], cartas, { puedeDoblar: true, puedeDividir: false, puedeRendirse: !!reglas.rendirse });
+    });
+    html += "</table></div>";
+    html += "<h3 style='margin:16px 0 8px'>Totales blandos</h3><div class='tabla-wrap'><table class='estrategia'>" + cabeza;
+    for (let x = 2; x <= 9; x++) {
+      const cartas = [cartaFalsa("A"), cartaFalsa(String(x))];
+      html += fila("A," + x + " (" + (11 + x) + ")", cartas, { puedeDoblar: true, puedeDividir: false, puedeRendirse: false });
+    }
+    html += "</table></div>";
+    html += "<h3 style='margin:16px 0 8px'>Pares</h3><div class='tabla-wrap'><table class='estrategia'>" + cabeza;
+    ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"].forEach(function (v) {
+      const cartas = [cartaFalsa(v), Object.assign({}, cartaFalsa(v), { palo: "corazones", simbolo: "♥", color: "rojo" })];
+      html += fila(v + "," + v, cartas, { puedeDoblar: true, puedeDividir: true, puedeRendirse: !!reglas.rendirse });
+    });
+    html += "</table></div>";
+    $("contenedorTabla").innerHTML = html;
+    $("modalTabla").classList.add("abierto");
+  }
+  const mesa = {
+    zapato: [],
+    corriente: 0,
+    banca: 0,
+    unidad: 10,
+    apuesta: 0,
+    fase: "idle",
+    manosJugador: [],
+    manoActiva: 0,
+    crupier: [],
+    otros: [],
+    cantidadOtros: 2,
+    quizCada: 4,
+    manosDesdeQuiz: 0
+  };
+
+  function pintarVistaMesa() {
+    vistas.mesa.innerHTML =
+      '<div class="panel">' +
+        '<div class="titulo-seccion"><h2>Mesa completa</h2><span class="subtitulo" id="mesaReglasLabel"></span></div>' +
+        '<p class="subtitulo">Zapato simulado con plata de mentira. Jugá con estrategia básica; el conteo lo lleva la app en silencio y de vez en cuando te lo pregunta. La apuesta sugerida usa un spread moderado.</p>' +
+        '<div class="rejilla tres" style="margin-top:10px">' +
+          '<label class="campo">Otras manos en la mesa (juegan solas)<select id="mesaOtros">' +
+            '<option value="0">0</option><option value="1">1</option><option value="2" selected>2</option>' +
+            '<option value="3">3</option><option value="4">4</option>' +
+          "</select></label>" +
+          '<label class="campo">Preguntar el conteo cada<select id="mesaQuiz">' +
+            '<option value="3">3 manos</option><option value="4" selected>4 manos</option>' +
+            '<option value="6">6 manos</option><option value="0">Solo al corte</option>' +
+          "</select></label>" +
+          '<div class="stat"><div class="k">Banca (mentira)</div><div class="v" id="mesaBanca">—</div></div>' +
+        "</div>" +
+      "</div>" +
+      '<div class="escenario-cartas" id="mesaEscenario">' +
+        '<div class="etiqueta-mano">Crupier <span id="mesaCrupierTot"></span></div>' +
+        '<div id="mesaCrupier" class="mano"></div>' +
+        '<div id="mesaOtros"></div>' +
+        '<div class="etiqueta-mano" id="mesaJugadorLab">Tu mano</div>' +
+        '<div id="mesaJugador"></div>' +
+      "</div>" +
+      '<div id="mesaSeguro"></div>' +
+      '<div id="mesaPista"></div>' +
+      '<div class="apuesta-sug" id="mesaApuestaTxt"></div>' +
+      '<div class="acciones-fijas" id="mesaBotones"></div>' +
+      '<div id="mesaFeedback"></div>' +
+      '<div class="stats" id="mesaStats"></div>';
+    $("mesaOtros").addEventListener("change", function () { mesa.cantidadOtros = Number($("mesaOtros").value); });
+    $("mesaQuiz").addEventListener("change", function () { mesa.quizCada = Number($("mesaQuiz").value); });
+    iniciarMesa();
+  }
+
+  function cartasQuedan() { return mesa.zapato.length; }
+
+  function sacarCartaMesa(opciones) {
+    if (mesa.zapato.length === 0) {
+      mesa.zapato = crearZapato(estado.reglas.mazos);
+      mesa.corriente = 0;
+    }
+    const carta = mesa.zapato.pop();
+    if (!opciones || !opciones.sinContar) mesa.corriente += valorHiLo(carta);
+    return carta;
+  }
+
+  function revelarHueco() {
+    if (mesa.huecoSinContar && mesa.crupier[1]) {
+      mesa.corriente += valorHiLo(mesa.crupier[1]);
+      mesa.huecoSinContar = false;
+    }
+  }
+
+  function tcMesa() { return conteoReal(mesa.corriente, cartasQuedan()); }
+  function tcMesaEntero() { return conteoRealEntero(tcMesa()); }
+
+  function tocaMezclar() {
+    const total = estado.reglas.mazos * 52;
+    const usadas = total - mesa.zapato.length;
+    return usadas >= Math.floor(total * estado.reglas.penetracion);
+  }
+
+  function iniciarMesa() {
+    mesa.zapato = crearZapato(estado.reglas.mazos);
+    mesa.corriente = 0;
+    mesa.banca = estado.reglas.bancaInicial;
+    mesa.unidad = estado.reglas.unidad;
+    mesa.fase = "apostar";
+    mesa.manosDesdeQuiz = 0;
+    $("mesaReglasLabel").textContent = etiquetaReglas(estado.reglas);
+    pintarStatsMesa();
+    prepararApuesta();
+  }
+
+  function pintarStatsMesa() {
+    const m = estado.stats.mesa;
+    $("mesaBanca").textContent = "$" + mesa.banca;
+    if ($("mesaStats")) {
+      $("mesaStats").innerHTML =
+        '<div class="stat"><div class="k">Manos</div><div class="v">' + m.manos + "</div></div>" +
+        '<div class="stat"><div class="k">Resultado acumulado</div><div class="v">' + (m.ganancia >= 0 ? "+$" + m.ganancia : "-$" + (-m.ganancia)) + "</div></div>" +
+        '<div class="stat"><div class="k">Quizzes de conteo</div><div class="v">' + m.quizzesOk + "/" + m.quizzesTotal + " " + porcentaje(m.quizzesOk, m.quizzesTotal) + "</div></div>";
+    }
+  }
+
+  function prepararApuesta() {
+    if (tocaMezclar()) {
+      mesa.zapato = crearZapato(estado.reglas.mazos);
+      mesa.corriente = 0;
+    }
+    mesa.fase = "apostar";
+    mesa.manosJugador = [];
+    mesa.crupier = [];
+    mesa.otros = [];
+    const tc = tcMesaEntero();
+    const unidades = unidadesRecomendadas(tc, estado.reglas.spread);
+    mesa.apuestaSugerida = unidades * mesa.unidad;
+    $("mesaCrupier").innerHTML = "";
+    $("mesaCrupierTot").textContent = "";
+    $("mesaJugador").innerHTML = "";
+    $("mesaOtros").innerHTML = "";
+    $("mesaSeguro").innerHTML = "";
+    $("mesaPista").innerHTML = "";
+    $("mesaFeedback").innerHTML = "";
+    $("mesaJugadorLab").textContent = "Tu mano";
+    if (estado.reglas.mostrarApuestaSugerida) {
+      $("mesaApuestaTxt").innerHTML = "Apuesta sugerida: <b>" + unidades + " unidad" + (unidades === 1 ? "" : "es") +
+        " ($" + mesa.apuestaSugerida + ")</b> según un spread moderado.";
+    } else {
+      $("mesaApuestaTxt").textContent = "La apuesta sugerida está oculta. Elegí vos las unidades.";
+    }
+    const maxU = Math.max(1, Math.floor(mesa.banca / mesa.unidad));
+    $("mesaBotones").innerHTML =
+      '<label class="campo" style="flex:1;min-width:140px">Unidades' +
+        '<input id="mesaUnidades" type="number" min="1" max="' + maxU + '" value="' + Math.min(unidades, maxU) + '">' +
+      "</label>" +
+      '<button class="btn btn-oro btn-grande" type="button" id="btnRepartir">Repartir</button>' +
+      '<button class="btn" type="button" id="btnMezclar">Mezclar zapato</button>';
+    $("btnRepartir").addEventListener("click", repartirMesa);
+    $("btnMezclar").addEventListener("click", function () {
+      mesa.zapato = crearZapato(estado.reglas.mazos);
+      mesa.corriente = 0;
+      prepararApuesta();
+      $("mesaFeedback").innerHTML = '<div class="resultado info">Zapato nuevo. El conteo vuelve a 0.</div>';
+    });
+    pintarStatsMesa();
+  }
+
+  function contextoMano(mano) {
+    const das = estado.reglas.doblarDespuesDeDividir;
+    const primeras = mano.cartas.length === 2;
+    return {
+      puedeDoblar: primeras && (mano.desdeDivision ? das : true) && !mano.asesDivididos,
+      puedeDividir: primeras && esPar(mano.cartas) && !mano.asesDivididos && mesa.manosJugador.length < 4,
+      puedeRendirse: primeras && !!estado.reglas.rendirse && !mano.desdeDivision
+    };
+  }
+
+  function repartirMesa() {
+    const u = Math.max(1, Number($("mesaUnidades").value) || 1);
+    mesa.apuesta = Math.min(u * mesa.unidad, mesa.banca);
+    if (mesa.apuesta <= 0) return;
+    mesa.banca -= mesa.apuesta;
+    mesa.crupier = [sacarCartaMesa(), sacarCartaMesa({ sinContar: true })];
+    mesa.huecoSinContar = true;
+    mesa.manosJugador = [{
+      cartas: [sacarCartaMesa(), sacarCartaMesa()],
+      apuesta: mesa.apuesta,
+      desdeDivision: false,
+      asesDivididos: false,
+      terminada: false,
+      rendida: false
+    }];
+    mesa.manoActiva = 0;
+    mesa.otros = [];
+    for (let i = 0; i < mesa.cantidadOtros; i++) {
+      mesa.otros.push({ cartas: [sacarCartaMesa(), sacarCartaMesa()], terminada: false });
+    }
+    const dealerA = mesa.crupier[0].valor === "A";
+    const dealerDiez = valorPuntos(mesa.crupier[0].valor) === 10;
+    if (dealerA) {
+      pintarTableroMesa(true);
+      ofrecerSeguro();
+      return;
+    }
+    if (dealerDiez && esBlackjack(mesa.crupier)) {
+      resolverMesa();
+      return;
+    }
+    if (esBlackjack(mesa.manosJugador[0].cartas) && !esBlackjack(mesa.crupier)) {
+      resolverMesa();
+      return;
+    }
+    jugarOtrosYSeguir();
+  }
+
+  function ofrecerSeguro() {
+    const pista = estado.reglas.pistasIllustrious
+      ? '<div class="pista" style="margin-top:8px">Pista I18: el seguro se toma con conteo real de +3 o más.</div>'
+      : "";
+    $("mesaSeguro").innerHTML =
+      '<div class="seguro-box"><strong>El crupier tiene as.</strong> ¿Tomás el seguro? Sale la mitad de tu apuesta ($' +
+      (mesa.apuesta / 2) + ") y paga 2 a 1 si el crupier tiene blackjack." + pista +
+      '<div class="fila-botones" style="margin-top:10px">' +
+        '<button class="btn btn-oro" type="button" id="btnSeguroSi">Tomar seguro</button>' +
+        '<button class="btn" type="button" id="btnSeguroNo">No</button>' +
+      "</div></div>";
+    $("mesaBotones").innerHTML = "";
+    $("btnSeguroSi").addEventListener("click", function () { resolverSeguro(true); });
+    $("btnSeguroNo").addEventListener("click", function () { resolverSeguro(false); });
+  }
+
+  function resolverSeguro(tomar) {
+    const crupierBJ = esBlackjack(mesa.crupier);
+    let msg = "";
+    if (tomar) {
+      const costo = mesa.apuesta / 2;
+      if (crupierBJ) {
+        /* El seguro a 2 a 1 sobre la mitad cubre la apuesta principal ya descontada. */
+        mesa.banca += mesa.apuesta;
+        msg = "El crupier tiene blackjack. El seguro paga y cubre la mano.";
+      } else {
+        mesa.banca -= costo;
+        msg = "El crupier no tiene blackjack. Perdiste el seguro ($" + costo + ").";
+      }
+    } else if (crupierBJ) {
+      msg = "El crupier tiene blackjack.";
+    }
+    $("mesaSeguro").innerHTML = msg ? '<div class="resultado info">' + msg + "</div>" : "";
+    if (crupierBJ) { resolverMesa(); return; }
+    if (esBlackjack(mesa.manosJugador[0].cartas)) { resolverMesa(); return; }
+    jugarOtrosYSeguir();
+  }
+
+  function jugarOtrosYSeguir() {
+    mesa.otros.forEach(function (otro) { jugarManoAutomatica(otro); });
+    mesa.fase = "jugador";
+    turnoJugador();
+  }
+
+  function jugarManoAutomatica(mano) {
+    let guardia = 0;
+    while (guardia < 20) {
+      guardia += 1;
+      const v = valorMano(mano.cartas);
+      if (v.total >= 21) break;
+      const acc = jugadaBasica(mano.cartas, mesa.crupier[0], estado.reglas, {
+        puedeDoblar: mano.cartas.length === 2,
+        puedeDividir: false,
+        puedeRendirse: false
+      });
+      if (acc === "plantarse" || acc === "rendirse") break;
+      if (acc === "doblar") {
+        mano.cartas.push(sacarCartaMesa());
+        break;
+      }
+      mano.cartas.push(sacarCartaMesa());
+    }
+    mano.terminada = true;
+  }
+
+  function pintarTableroMesa(ocultarHueco) {
+    $("mesaCrupier").innerHTML = mesa.crupier.map(function (c, i) {
+      return (i === 1 && ocultarHueco) ? cartaHTML(c, { oculta: true }) : cartaHTML(c);
+    }).join("");
+    $("mesaCrupierTot").textContent = (!ocultarHueco && mesa.crupier.length) ? " · " + valorMano(mesa.crupier).total : "";
+    $("mesaOtros").innerHTML = mesa.otros.map(function (o, i) {
+      const t = valorMano(o.cartas);
+      return '<div class="etiqueta-mano">Mano de la mesa ' + (i + 1) + " · " + t.total + "</div>" +
+        '<div class="mano">' + o.cartas.map(function (c) { return cartaHTML(c, { chica: true }); }).join("") + "</div>";
+    }).join("");
+    $("mesaJugador").innerHTML = mesa.manosJugador.map(function (m, i) {
+      const t = valorMano(m.cartas);
+      const activa = i === mesa.manoActiva && mesa.fase === "jugador";
+      return '<div class="' + (activa ? "resaltado" : "") + '" style="padding:6px">' +
+        '<div class="etiqueta-mano">Tu mano' + (mesa.manosJugador.length > 1 ? " " + (i + 1) : "") +
+        " · " + (t.blanda ? "blando " : "") + t.total + (m.rendida ? " · rendida" : "") + "</div>" +
+        '<div class="mano">' + m.cartas.map(function (c) { return cartaHTML(c); }).join("") + "</div></div>";
+    }).join("");
+  }
+
+  function turnoJugador() {
+    const mano = mesa.manosJugador[mesa.manoActiva];
+    if (!mano || mano.terminada) { avanzarManoJugador(); return; }
+    if (valorMano(mano.cartas).total >= 21) {
+      mano.terminada = true;
+      avanzarManoJugador();
+      return;
+    }
+    const ctx = contextoMano(mano);
+    const tc = tcMesaEntero();
+    const rec = jugadaConDesviaciones(mano.cartas, mesa.crupier[0], estado.reglas, ctx, tc);
+    pintarTableroMesa(true);
+    if (estado.reglas.pistasIllustrious && rec.desviacion && rec.basica !== "rendirse") {
+      $("mesaPista").innerHTML = '<div class="pista">Pista I18: ' + rec.desviacion.descripcion +
+        " · con este conteo la jugada es " + nombreAccion(rec.accion) +
+        (rec.basica !== rec.accion ? " (la básica sería " + nombreAccion(rec.basica) + ")" : "") + ".</div>";
+    } else {
+      $("mesaPista").innerHTML = "";
+    }
+    const botones = [["pedir", "Pedir"], ["plantarse", "Plantarse"]];
+    if (ctx.puedeDoblar) botones.push(["doblar", "Doblar"]);
+    if (ctx.puedeDividir) botones.push(["dividir", "Dividir"]);
+    if (ctx.puedeRendirse) botones.push(["rendirse", "Rendirse"]);
+    $("mesaBotones").innerHTML = botones.map(function (par) {
+      return '<button class="btn btn-grande" type="button" data-accion="' + par[0] + '">' + par[1] + "</button>";
+    }).join("");
+    $("mesaBotones").querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { jugarJugador(b.dataset.accion); });
+    });
+  }
+
+  function jugarJugador(accion) {
+    const mano = mesa.manosJugador[mesa.manoActiva];
+    const ctx = contextoMano(mano);
+    if (accion === "pedir") {
+      mano.cartas.push(sacarCartaMesa());
+      if (valorMano(mano.cartas).total >= 21) { mano.terminada = true; avanzarManoJugador(); }
+      else turnoJugador();
+      return;
+    }
+    if (accion === "plantarse") { mano.terminada = true; avanzarManoJugador(); return; }
+    if (accion === "doblar" && ctx.puedeDoblar) {
+      if (mesa.banca >= mano.apuesta) {
+        mesa.banca -= mano.apuesta;
+        mano.apuesta *= 2;
+      }
+      mano.cartas.push(sacarCartaMesa());
+      mano.terminada = true;
+      avanzarManoJugador();
+      return;
+    }
+    if (accion === "rendirse" && ctx.puedeRendirse) {
+      mano.rendida = true;
+      mano.terminada = true;
+      avanzarManoJugador();
+      return;
+    }
+    if (accion === "dividir" && ctx.puedeDividir) {
+      const a = mano.cartas[0];
+      const b = mano.cartas[1];
+      const extra = mesa.banca >= mano.apuesta ? mano.apuesta : 0;
+      if (extra) mesa.banca -= extra;
+      const ases = a.valor === "A";
+      mano.cartas = [a, sacarCartaMesa()];
+      mano.desdeDivision = true;
+      mano.asesDivididos = ases;
+      const nueva = {
+        cartas: [b, sacarCartaMesa()],
+        apuesta: extra || mano.apuesta,
+        desdeDivision: true,
+        asesDivididos: ases,
+        terminada: false,
+        rendida: false
+      };
+      mesa.manosJugador.splice(mesa.manoActiva + 1, 0, nueva);
+      if (ases) {
+        mano.terminada = true;
+        nueva.terminada = true;
+        avanzarManoJugador();
+        return;
+      }
+      turnoJugador();
+    }
+  }
+
+  function avanzarManoJugador() {
+    let siguiente = -1;
+    for (let i = 0; i < mesa.manosJugador.length; i++) {
+      if (!mesa.manosJugador[i].terminada) { siguiente = i; break; }
+    }
+    if (siguiente !== -1) {
+      mesa.manoActiva = siguiente;
+      turnoJugador();
+      return;
+    }
+    jugarCrupierYResolver();
+  }
+
+  function jugarCrupierYResolver() {
+    revelarHueco();
+    const alguienVivo = mesa.manosJugador.some(function (m) {
+      return !m.rendida && valorMano(m.cartas).total <= 21;
+    });
+    if (alguienVivo && !esBlackjack(mesa.crupier)) {
+      let guardia = 0;
+      while (guardia < 20) {
+        guardia += 1;
+        const v = valorMano(mesa.crupier);
+        if (v.total > 17) break;
+        if (v.total === 17 && !(estado.reglas.crupierPideBlando17 && v.blanda)) break;
+        mesa.crupier.push(sacarCartaMesa());
+      }
+    }
+    resolverMesa();
+  }
+
+  function resolverMesa() {
+    revelarHueco();
+    mesa.fase = "fin";
+    pintarTableroMesa(false);
+    $("mesaBotones").innerHTML = "";
+    $("mesaPista").innerHTML = "";
+    const totC = valorMano(mesa.crupier).total;
+    const bjC = esBlackjack(mesa.crupier);
+    let delta = 0;
+    const lineas = [];
+    mesa.manosJugador.forEach(function (m, i) {
+      const totJ = valorMano(m.cartas).total;
+      const bjJ = esBlackjack(m.cartas) && !m.desdeDivision;
+      const r = pagarMano(totJ, totC, {
+        apuesta: m.apuesta,
+        rendida: m.rendida,
+        blackjackJugador: bjJ,
+        blackjackCrupier: bjC
+      });
+      delta += r;
+      if (r > 0) mesa.banca += m.apuesta + r;
+      else if (r === 0 && !m.rendida) mesa.banca += m.apuesta;
+      else if (m.rendida) mesa.banca += m.apuesta / 2;
+      const etiqueta = mesa.manosJugador.length > 1 ? "Mano " + (i + 1) + ": " : "";
+      if (m.rendida) lineas.push(etiqueta + "te rendiste (−$" + (m.apuesta / 2) + ")");
+      else if (r > 0) lineas.push(etiqueta + "ganaste $" + r);
+      else if (r < 0) lineas.push(etiqueta + "perdiste $" + (-r));
+      else lineas.push(etiqueta + "empate");
+    });
+    estado.stats.mesa.manos += 1;
+    estado.stats.mesa.ganancia += delta;
+    guardarEstado(estado);
+    const cls = delta > 0 ? "ok" : (delta < 0 ? "mal" : "info");
+    $("mesaFeedback").innerHTML = '<div class="resultado ' + cls + '">' +
+      lineas.join(" · ") + ". Crupier: " + totC + (bjC ? " (blackjack)" : "") + ".</div>";
+    pintarStatsMesa();
+    mesa.manosDesdeQuiz += 1;
+    const alCorte = tocaMezclar();
+    const tocaQuiz = (mesa.quizCada > 0 && mesa.manosDesdeQuiz >= mesa.quizCada) || alCorte;
+    $("mesaBotones").innerHTML = '<button class="btn btn-oro btn-grande" type="button" id="btnSiguienteMano">Siguiente mano</button>';
+    $("btnSiguienteMano").addEventListener("click", function () {
+      if (tocaQuiz) preguntarConteoMesa(alCorte);
+      else prepararApuesta();
+    });
+  }
+
+  function preguntarConteoMesa(alCorte) {
+    mesa.manosDesdeQuiz = 0;
+    const tc = tcMesa();
+    const entero = conteoRealEntero(tc);
+    const restan = cartasQuedan();
+    $("mesaFeedback").innerHTML =
+      '<div class="panel"><h2>' + (alCorte ? "Corte del zapato. " : "") + "¿Cuál es el conteo?</h2>" +
+      '<p class="subtitulo" style="margin:8px 0">Primero el corriente, después el real. Quedan ' +
+      mazosRestantes(restan).toFixed(2) + " mazos (" + restan + " cartas).</p>" +
+      '<label class="campo">Conteo corriente <input id="quizCorr" class="entrada-conteo" type="number" inputmode="decimal"></label>' +
+      '<label class="campo" style="margin-top:8px">Conteo real <input id="quizReal" class="entrada-conteo" type="number" inputmode="decimal" step="any"></label>' +
+      '<button class="btn btn-oro" type="button" id="btnQuizOk" style="margin-top:10px">Confirmar</button>' +
+      '<div id="quizFb" style="margin-top:10px"></div></div>';
+    $("mesaBotones").innerHTML = "";
+    $("btnQuizOk").addEventListener("click", function () {
+      const c = Number($("quizCorr").value);
+      const r = Number(String($("quizReal").value).replace(",", "."));
+      const okC = c === mesa.corriente;
+      const okR = !Number.isNaN(r) && (Math.abs(r - tc) <= 0.3 || r === entero);
+      estado.stats.mesa.quizzesTotal += 1;
+      if (okC && okR) estado.stats.mesa.quizzesOk += 1;
+      guardarEstado(estado);
+      $("quizFb").innerHTML = '<div class="resultado ' + (okC && okR ? "ok" : "mal") + '">' +
+        (okC ? "Corriente bien. " : "El corriente era " + textoHiLo(mesa.corriente) + ". ") +
+        (okR ? "Real bien." : "El real era " + tc.toFixed(2) + " (entero " + textoHiLo(entero) + ").") +
+        "</div>";
+      $("mesaBotones").innerHTML = '<button class="btn btn-oro btn-grande" type="button" id="btnPostQuiz">Seguir</button>';
+      $("btnPostQuiz").addEventListener("click", prepararApuesta);
+    });
+  }
+
+  function pintarComo() {
+    vistas.como.innerHTML =
+      '<div class="panel como"><h2>Cómo funciona</h2>' +
+      "<h3>El sistema Hi-Lo</h3>" +
+      "<p>A cada carta se le asigna un valor. Lo único que tenés que hacer es ir sumando a medida que salen:</p>" +
+      '<div class="leyenda" style="margin:12px 0">' +
+        '<span class="chip">2, 3, 4, 5 y 6 = <b>+1</b></span>' +
+        '<span class="chip">7, 8 y 9 = <b>0</b></span>' +
+        '<span class="chip">10, J, Q, K y A = <b>−1</b></span>' +
+      "</div>" +
+      '<p>Esa suma es el <b style="color:var(--texto)">conteo corriente</b>. Empieza en 0 al mezclar el zapato. Si van saliendo más bajas que altas, el conteo sube: quedan más dieces y ases, y eso te favorece.</p>' +
+      "<h3>El conteo real</h3>" +
+      '<p>El corriente solo no alcanza, porque un +6 con 6 mazos por delante no es lo mismo que un +6 con un mazo. El <b style="color:var(--texto)">conteo real</b> es el corriente dividido por los mazos que quedan. Si el corriente es +7 y quedan 4 mazos, el real es 1,75, que en este entrenador se redondea a +2 (el 0,5 se aleja de cero). Ese número es el que usás para la apuesta y para las desviaciones.</p>' +
+      "<h3>Estrategia básica</h3>" +
+      "<p>Es la jugada que menos espera pierde a largo plazo, sin contar cartas. Las tablas de este entrenador son las de 4 a 8 mazos de Wizard of Odds, con las diferencias entre S17 y H17, y el ajuste si se puede o no doblar después de dividir. Aprendé primero eso: es lo que más te rinde, con o sin conteo.</p>" +
+      "<h3>Illustrious 18</h3>" +
+      "<p>Son las 18 desviaciones de la estrategia básica que más valor aportan con Hi-Lo (Don Schlesinger). Las más importantes: tomar el seguro con conteo real de +3 o más; plantarse en 16 vs 10 con real 0 o más; plantarse en 15 vs 10 con +4 o más. En la mesa completa podés activar pistas. Los índices clásicos están pensados sobre todo para S17 en zapato de varios mazos; en H17 algunos umbrales cambian un poco.</p>" +
+      "<h3>Avisos honestos</h3><ul>" +
+        "<li>Aunque cuentes bien, la ventaja es chica: más o menos 0,5% a 1% en el mejor caso.</li>" +
+        "<li>Con una penetración del 50%, que es lo habitual en el blackjack en vivo online, esa ventaja se achica todavía más, porque el conteo apenas llega a servir cuando queda poco zapato.</li>" +
+        "<li>Las mesas con mezcla continua o las que se llaman Infinite / Continuous Shuffle no se pueden contar: el zapato se recompone todo el tiempo.</li>" +
+        "<li>Un spread de apuesta muy agresivo (mínimo y de golpe varias veces más) es justo lo que los sistemas de las casas detectan. Te pueden limitar o cerrar la cuenta, y a veces retener lo ganado. En este entrenador el spread por defecto es moderado (1-2-4-6) por eso.</li>" +
+        "<li>Definí un límite de pérdida antes de sentarte y respetalo. Aun contando bien podés tener rachas largas en contra. La plata de esta app es de mentira, y está bien que practiques acá antes de poner un peso.</li>" +
+        "<li>Contar de cabeza no es un delito, pero usar el celular o cualquier ayuda en una mesa física está prohibido y te sacan. En el online, muchos términos de uso también prohíben ayudas externas.</li>" +
+      "</ul></div>";
+  }
+
+  function pintarStats() {
+    const c = estado.stats.conteo;
+    const e = estado.stats.estrategia;
+    const m = estado.stats.mesa;
+    const totE = e.duras.total + e.blandas.total + e.pares.total;
+    const okE = e.duras.ok + e.blandas.ok + e.pares.ok;
+    vistas.stats.innerHTML =
+      '<div class="panel"><div class="titulo-seccion"><h2>Estadísticas</h2><span class="subtitulo">Se guardan en este dispositivo (localStorage).</span></div>' +
+      '<h3 style="margin:8px 0;color:var(--oro-2);font-size:1rem">Conteo rápido</h3><div class="stats">' +
+        '<div class="stat"><div class="k">Corriente</div><div class="v">' + c.aciertosCorriente + "/" + c.intentosCorriente + " " + porcentaje(c.aciertosCorriente, c.intentosCorriente) + "</div></div>" +
+        '<div class="stat"><div class="k">Conteo real</div><div class="v">' + c.aciertosReal + "/" + c.intentosReal + " " + porcentaje(c.aciertosReal, c.intentosReal) + "</div></div>" +
+      "</div>" +
+      '<h3 style="margin:16px 0 8px;color:var(--oro-2);font-size:1rem">Estrategia básica</h3><div class="stats">' +
+        '<div class="stat"><div class="k">Total</div><div class="v">' + okE + "/" + totE + " " + porcentaje(okE, totE) + "</div></div>" +
+        '<div class="stat"><div class="k">Duras</div><div class="v">' + e.duras.ok + "/" + e.duras.total + " " + porcentaje(e.duras.ok, e.duras.total) + "</div></div>" +
+        '<div class="stat"><div class="k">Blandas</div><div class="v">' + e.blandas.ok + "/" + e.blandas.total + " " + porcentaje(e.blandas.ok, e.blandas.total) + "</div></div>" +
+        '<div class="stat"><div class="k">Pares</div><div class="v">' + e.pares.ok + "/" + e.pares.total + " " + porcentaje(e.pares.ok, e.pares.total) + "</div></div>" +
+      "</div>" +
+      '<h3 style="margin:16px 0 8px;color:var(--oro-2);font-size:1rem">Mesa completa</h3><div class="stats">' +
+        '<div class="stat"><div class="k">Manos</div><div class="v">' + m.manos + "</div></div>" +
+        '<div class="stat"><div class="k">Resultado</div><div class="v">' + (m.ganancia >= 0 ? "+$" + m.ganancia : "-$" + (-m.ganancia)) + "</div></div>" +
+        '<div class="stat"><div class="k">Quizzes</div><div class="v">' + m.quizzesOk + "/" + m.quizzesTotal + " " + porcentaje(m.quizzesOk, m.quizzesTotal) + "</div></div>" +
+      "</div></div>";
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (["INPUT", "SELECT", "TEXTAREA"].indexOf(e.target.tagName || "") !== -1) return;
+    if (modoActual === "estrategia" && !estrategia.respondida) {
+      const mapa = { h: "pedir", s: "plantarse", d: "doblar", p: "dividir", r: "rendirse" };
+      const acc = mapa[e.key.toLowerCase()];
+      if (acc) responderEstrategia(acc);
+    }
+  });
+
+  pintarVistaConteo();
+  pintarVistaEstrategia();
+  pintarVistaMesa();
+  pintarComo();
+  pintarStats();
+  mostrarModo("conteo");
+}
+  </script>
+</body>
+</html>
